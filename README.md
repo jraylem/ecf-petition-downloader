@@ -162,11 +162,12 @@ tail -f logs/cron.log
 1. **Query** — builds a Gmail search filtered by sender list, subject, and lookback window
 2. **Parse** — for each matching email, extracts:
    - Case Name (e.g. `John Doe`)
-   - Case ID from the PACER URL query string (`caseid=...`)
+   - Case Number (e.g. `8:26-bk-01330`)
    - Document link — the `<a href>` behind `Document Number: 1` in the email body
 3. **Download** — fetches the PACER URL; if it returns an HTML viewer page, locates the embedded PDF and fetches that instead
-4. **Save** — writes `Bankruptcy_Petition_{CaseName}_{CaseID}.pdf` to `initial_folder`
-5. **Move** — moves all files from `initial_folder` to `destination_folder`
+4. **Extract SSN** — saves the PDF to a temp file, then `PdfParser` extracts the SSN last four from the PDF text. Supported formats: `xxx-xx-1879` (standard) and `xxx – xx – 9 8 2 3` (em dashes). Returns `SS_{digits}`, `SS_NONE`, or `SS_SCANNED`
+5. **Save** — renames the temp file to `Bankruptcy_Petition_{CaseName}_{CaseNumber}_{SSN}.pdf` and writes it to `initial_folder`
+6. **Move** — moves all files from `initial_folder` to `destination_folder`
 
 ### Email HTML structure targeted
 
@@ -182,8 +183,8 @@ tail -f logs/cron.log
 ## Output
 
 ```
-downloaded_pdfs/Bankruptcy_Petition_John_Doe_843040.pdf
-  → /path/to/destination/Bankruptcy_Petition_John_Doe_843040.pdf
+downloaded_pdfs/Bankruptcy_Petition_John_Doe_8_26-bk-01330_SS_1879.pdf
+  → /path/to/destination/Bankruptcy_Petition_John_Doe_8_26-bk-01330_SS_1879.pdf
 ```
 
 Logs are written to `logs/ecf_file_downloader.log`.

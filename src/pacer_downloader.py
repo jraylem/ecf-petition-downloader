@@ -5,6 +5,7 @@ import logging
 import requests
 from urllib.parse import urljoin
 from bs4 import BeautifulSoup
+from pdf_parser import PdfParser
 
 logger = logging.getLogger("ecf_downloader")
 
@@ -25,15 +26,22 @@ class PacerDownloader:
         self.output_folder = output_folder
         self.destination_folder = destination_folder
 
-    def build_filename(self, case_name: str = "", case_id: str = "") -> str:
-        """Build the output PDF filename from the PACER URL and debtor's case name."""
+    def build_filename(
+        self, case_name: str = "", case_number: str = "", ssn: str = ""
+    ) -> str:
+        """Build the output PDF filename from the case name, case number, and SSN last four.
+        Replaces ':' with '_' in the case number to produce a safe filename
+        (e.g. 8:26-bk-01330 → 8_26-bk-01330).
+        Output: Bankruptcy_Petition_{safe_name}_{safe_case_number}_{ssn}.pdf
+        """
+        safe_case_number = case_number.replace(":", "_")
 
         if case_name:
             safe_name = re.sub(r"[^\w\s-]", "", case_name).strip()
             safe_name = re.sub(r"\s+", "_", safe_name)
-            return f"Bankruptcy_Petition_{safe_name}_{case_id}.pdf"
+            return f"Bankruptcy_Petition_{safe_name}_{safe_case_number}_{ssn}.pdf"
 
-        return f"Bankruptcy_Petition_{case_id}.pdf"
+        return f"Bankruptcy_Petition_{safe_case_number}_{ssn}.pdf"
 
     def find_pdf_url_in_html(self, html: str, base_url: str) -> str | None:
         """Locate the actual PDF URL inside a PACER HTML viewer page."""
@@ -55,7 +63,7 @@ class PacerDownloader:
         return None
 
     def download_document(
-        self, url: str, case_name: str = "", case_id: str = ""
+        self, url: str, case_name: str = "", case_number: str = ""
     ) -> bool:
         """
         Download a PACER ECF document and save it as a PDF.
@@ -82,7 +90,9 @@ class PacerDownloader:
             logger.info("Got HTML viewer page, looking for embedded PDF...")
             pdf_url = self.find_pdf_url_in_html(resp.text, resp.url)
             if not pdf_url:
-                logger.warning(f"PDF not found for: {case_name} (Case No. {case_id})")
+                logger.warning(
+                    f"PDF not found for: {case_name} (Case No. {case_number})"
+                )
                 return False
 
             logger.info(f"Found PDF URL: {pdf_url}")
@@ -94,11 +104,17 @@ class PacerDownloader:
                 logger.error(f"Error downloading PDF: {e}")
                 return False
 
-        filename = self.build_filename(case_name, case_id)
-        output_path = os.path.join(self.output_folder, filename)
-
-        with open(output_path, "wb") as f:
+        # Save to a temp path first so PdfParser can extract the SSN from the file
+        temp_path = os.path.join(self.output_folder, "_temp_petition.pdf")
+        with open(temp_path, "wb") as f:
             f.write(pdf_bytes)
+
+        ssn = PdfParser().extract_ssn_last_four(temp_path)
+        logger.info(f"  SSN extracted: {ssn}")
+
+        filename = self.build_filename(case_name, case_number, ssn)
+        output_path = os.path.join(self.output_folder, filename)
+        os.rename(temp_path, output_path)
 
         size_kb = len(pdf_bytes) / 1024
         logger.info(f"Saved: {output_path}  ({size_kb:.1f} KB)")
