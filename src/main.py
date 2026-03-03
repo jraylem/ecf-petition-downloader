@@ -1,7 +1,6 @@
 import os
 import logging
 import yaml
-from urllib.parse import urlparse, parse_qs
 
 from gmail_client import GmailClient
 from email_parser import EmailParser
@@ -85,18 +84,18 @@ def process_emails(
             body = gmail.get_email_body(msg["payload"])
             links = parser.extract_ecf_links(body)
             case_name = parser.extract_case_name(body)
+            case_number = parser.extract_case_number(body)
 
             if case_name:
                 logger.info(f"  Case Name: {case_name}")
+            if case_number:
+                logger.info(f"  Case Number: {case_number}")
 
             if links:
                 logger.info(f"  Found {len(links)} document link(s)")
                 total_links += len(links)
                 for link in links:
-                    case_id = parse_qs(urlparse(link).query).get("caseid", [""])[0]
-                    if case_id:
-                        logger.info(f"  Case ID: {case_id}")
-                    if downloader.download_document(link, case_name, case_id):
+                    if downloader.download_document(link, case_name, case_number):
                         total_saved += 1
             else:
                 logger.warning("  No document links found")
