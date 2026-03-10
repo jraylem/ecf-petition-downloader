@@ -83,22 +83,27 @@ gmail:
     value: 5
     unit: minutes          # minutes | hours | days
   senders:
-    - BKECF@flnb.uscourts.gov
-    - FLSB_ECF_Notification@flsb.uscourts.gov
-    - bnc@flmb.uscourts.gov
-    - Courtmail@pawb.uscourts.gov
+    - email: BKECF@flnb.uscourts.gov
+      court: FLNB
+    - email: FLSB_ECF_Notification@flsb.uscourts.gov
+      court: FLSB
+    - email: bnc@flmb.uscourts.gov
+      court: FLMB
+    - email: Courtmail@pawb.uscourts.gov
+      court: PAWB
   subject: "Voluntary Petition"   # partial match — omit to match all senders
 
 output:
   initial_folder: downloaded_pdfs          # staging folder — PDFs saved here first
-  destination_folder: place_destination_directory_here 
+  destination_folder: place_destination_directory_here
   # final folder — PDFs moved here after download
 ```
 
 | Key | Description |
 |-----|-------------|
 | `lookback.value` + `unit` | How far back to search (`minutes`, `hours`, `days`) |
-| `senders` | Senders email addresses (and any forwarding addresses) to filter by |
+| `senders[].email` | Sender email address to filter by (including forwarding addresses) |
+| `senders[].court` | Court region label used in the output filename (e.g. `FLNB`, `FLMB`) |
 | `subject` | Partial subject match filter — remove the line to skip subject filtering |
 | `initial_folder` | Local staging directory for downloaded PDFs |
 | `destination_folder` | Final destination — can be a local path or a network/server path |
@@ -163,10 +168,11 @@ tail -f logs/cron.log
 2. **Parse** — for each matching email, extracts:
    - Case Name (e.g. `John Doe`)
    - Case Number (e.g. `8:26-bk-01330`)
+   - Sender email address — resolved to a court region label (e.g. `FLMB`) via `config.yaml`
    - Document link — the `<a href>` behind `Document Number: 1` in the email body
 3. **Download** — fetches the PACER URL; if it returns an HTML viewer page, locates the embedded PDF and fetches that instead
 4. **Extract SSN** — saves the PDF to a temp file, then `PdfParser` extracts the SSN last four from the PDF text. Supported formats: `xxx-xx-1879` (standard) and `xxx – xx – 9 8 2 3` (em dashes). Returns `SS_{digits}`, `SS_NONE`, or `SS_SCANNED`
-5. **Save** — renames the temp file to `Bankruptcy_Petition_{CaseName}_{CaseNumber}_{SSN}.pdf` and writes it to `initial_folder`
+5. **Save** — renames the temp file to `Bankruptcy_Petition_{CaseName}_{CaseNumber}_{SSN}_{CourtRegion}.pdf` and writes it to `initial_folder`
 6. **Move** — moves all files from `initial_folder` to `destination_folder`
 
 ### Email HTML structure targeted
@@ -183,8 +189,8 @@ tail -f logs/cron.log
 ## Output
 
 ```
-downloaded_pdfs/Bankruptcy_Petition_John_Doe_8_26-bk-01330_SS_1879.pdf
-  → /path/to/destination/Bankruptcy_Petition_John_Doe_8_26-bk-01330_SS_1879.pdf
+downloaded_pdfs/Bankruptcy_Petition_John_Doe_8_26-bk-01330_SS_1879_FLMB.pdf
+  → /path/to/destination/Bankruptcy_Petition_John_Doe_8_26-bk-01330_SS_1879_FLMB.pdf
 ```
 
 Logs are written to `logs/ecf_file_downloader.log`.

@@ -1,4 +1,5 @@
 import os
+import re
 import logging
 import yaml
 
@@ -51,6 +52,7 @@ def process_emails(
     gmail: GmailClient,
     parser: EmailParser,
     downloader: PacerDownloader,
+    sender_region: dict,
 ):
     """Fetch matching Gmail messages, extract ECF document links, and download each PDF."""
     logger = logging.getLogger("ecf_downloader")
@@ -77,14 +79,17 @@ def process_emails(
                 (h["value"] for h in headers if h["name"] == "Subject"), "No Subject"
             )
             sender = next((h["value"] for h in headers if h["name"] == "From"), "")
+            match = re.search(r"[\w.+-]+@[\w.-]+\.\w+", sender)
+            sender_email = match.group(0) if match else sender
 
             logger.info(f"[{idx}/{len(messages)}] {subject}")
-            logger.info(f"  From: {sender}")
+            logger.info(f"  From: {sender_email}")
 
             body = gmail.get_email_body(msg["payload"])
             links = parser.extract_ecf_links(body)
             case_name = parser.extract_case_name(body)
             case_number = parser.extract_case_number(body)
+            court_region = sender_region[sender_email] 
 
             if case_name:
                 logger.info(f"  Case Name: {case_name}")
@@ -95,7 +100,7 @@ def process_emails(
                 logger.info(f"  Found {len(links)} document link(s)")
                 total_links += len(links)
                 for link in links:
-                    if downloader.download_document(link, case_name, case_number):
+                    if downloader.download_document(link, case_name, case_number, court_region):
                         total_saved += 1
             else:
                 logger.warning("  No document links found")
@@ -120,7 +125,8 @@ def main():
     lookback = config["gmail"].get("lookback", {})
     lookback_value = lookback.get("value", 30)
     lookback_unit = lookback.get("unit", "minutes")
-    senders = config["gmail"]["senders"]
+    senders = [s["email"] for s in config["gmail"]["senders"]]
+    sender_region = {s['email']: s['court'] for s in config['gmail']['senders']}
     subject = config["gmail"].get("subject", "")
     output_folder = config["output"]["initial_folder"]
     destination_folder = config["output"]["destination_folder"]
@@ -139,7 +145,7 @@ def main():
         return
 
     # process all emails and download the pdf if existing
-    process_emails(service, query, max_results, gmail, parser, downloader)
+    process_emails(service, query, max_results, gmail, parser, downloader, sender_region)
 
     # move all files from the source directory - downloaded_pdf to the destination directory
     downloader.move_all_files_simple(output_folder, destination_folder)
