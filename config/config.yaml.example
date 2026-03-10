@@ -4,12 +4,16 @@ gmail:
     value: 5       # 30 - minutes, 1 - hours, 1 - days 
     unit: minutes   # can be change to minutes | hours | days
   senders:
-    - BKECF@flnb.uscourts.gov
-    - FLSB_ECF_Notification@flsb.uscourts.gov
-    - bnc@flmb.uscourts.gov
-    - Courtmail@pawb.uscourts.gov
+    - email: BKECF@flnb.uscourts.gov
+      court: FLNB
+    - email: FLSB_ECF_Notification@flsb.uscourts.gov
+      court: FLSB
+    - email: bnc@flmb.uscourts.gov
+      court: FLMB
+    - email: Courtmail@pawb.uscourts.gov
+      court: PAWB
   subject: "Voluntary Petition"
 
 output:
   initial_folder: downloaded_pdfs
-  destination_folder: /home/ubuntu/AI-Petition-Reviewer/ai-chatbot-be/uploads 
+  destination_folder: /home/ubuntu/AI-Petition-Reviewer/ai-chatbot-be/uploads

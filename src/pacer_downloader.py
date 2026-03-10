@@ -27,19 +27,19 @@ class PacerDownloader:
         self.destination_folder = destination_folder
 
     def build_filename(
-        self, case_name: str = "", case_number: str = "", ssn: str = ""
+        self, case_name: str = "", case_number: str = "", ssn: str = "", court_region: str =""
     ) -> str:
-        """Build the output PDF filename from the case name, case number, and SSN last four.
+        """Build the output PDF filename from the case name, case number, SSN last four and court region.
         Replaces ':' with '_' in the case number to produce a safe filename
         (e.g. 8:26-bk-01330 → 8_26-bk-01330).
-        Output: Bankruptcy_Petition_{safe_name}_{safe_case_number}_{ssn}.pdf
+        Output: Bankruptcy_Petition_{safe_name}_{safe_case_number}_{ssn}_{court_region}.pdf
         """
         safe_case_number = case_number.replace(":", "_")
 
         if case_name:
             safe_name = re.sub(r"[^\w\s-]", "", case_name).strip()
             safe_name = re.sub(r"\s+", "_", safe_name)
-            return f"Bankruptcy_Petition_{safe_name}_{safe_case_number}_{ssn}.pdf"
+            return f"Bankruptcy_Petition_{safe_name}_{safe_case_number}_{ssn}_{court_region}.pdf"
 
         return f"Bankruptcy_Petition_{safe_case_number}_{ssn}.pdf"
 
@@ -63,7 +63,7 @@ class PacerDownloader:
         return None
 
     def download_document(
-        self, url: str, case_name: str = "", case_number: str = ""
+        self, url: str, case_name: str = "", case_number: str = "", court_region: str =""
     ) -> bool:
         """
         Download a PACER ECF document and save it as a PDF.
@@ -112,7 +112,7 @@ class PacerDownloader:
         ssn = PdfParser().extract_ssn_last_four(temp_path)
         logger.info(f"  SSN extracted: {ssn}")
 
-        filename = self.build_filename(case_name, case_number, ssn)
+        filename = self.build_filename(case_name, case_number, ssn, court_region)
         output_path = os.path.join(self.output_folder, filename)
         os.rename(temp_path, output_path)
 
