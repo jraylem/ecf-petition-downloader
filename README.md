@@ -95,18 +95,27 @@ gmail:
 
 output:
   initial_folder: downloaded_pdfs          # staging folder — PDFs saved here first
-  destination_folder: place_destination_directory_here
-  # final folder — PDFs moved here after download
+  destination_folder: /path/to/destination # final folder — PDFs moved here after download
+
+archive:
+  lookback:
+    value: 2
+    unit: days                             # minutes | hours | days
+  source_folder: /path/to/destination      # must match output.destination_folder
+  target_folder: /path/to/archive          # where old files are moved
 ```
 
 | Key | Description |
 |-----|-------------|
-| `lookback.value` + `unit` | How far back to search (`minutes`, `hours`, `days`) |
+| `lookback.value` + `unit` | How far back to search emails (`minutes`, `hours`, `days`) |
 | `senders[].email` | Sender email address to filter by (including forwarding addresses) |
 | `senders[].court` | Court region label used in the output filename (e.g. `FLNB`, `FLMB`) |
 | `subject` | Partial subject match filter — remove the line to skip subject filtering |
 | `initial_folder` | Local staging directory for downloaded PDFs |
 | `destination_folder` | Final destination — can be a local path or a network/server path |
+| `archive.lookback.value` + `unit` | Age threshold — files older than this are archived |
+| `archive.source_folder` | Folder to scan for files to archive (should match `destination_folder`) |
+| `archive.target_folder` | Folder where archived files are moved to |
 
 ### 6. Run (Windows / Linux)
 
@@ -174,6 +183,7 @@ tail -f logs/cron.log
 4. **Extract SSN** — saves the PDF to a temp file, then `PdfParser` extracts the SSN last four from the PDF text. Supported formats: `xxx-xx-1879` (standard) and `xxx – xx – 9 8 2 3` (em dashes). Returns `SS_{digits}`, `SS_NONE`, or `SS_SCANNED`
 5. **Save** — renames the temp file to `Bankruptcy_Petition_{CaseName}_{CaseNumber}_{SSN}_{CourtRegion}.pdf` and writes it to `initial_folder`
 6. **Move** — moves all files from `initial_folder` to `destination_folder`
+7. **Archive** — scans `archive.source_folder` for eligible petition PDFs whose modification time exceeds the `archive.lookback` period and moves them to `archive.target_folder`
 
 ### Email HTML structure targeted
 
@@ -206,6 +216,8 @@ Logs are written to `logs/ecf_file_downloader.log`.
 | No emails found | Widen `lookback`, remove the `subject` filter, or add forwarding addresses to `senders` |
 | PDF not found for a case | PACER link may have expired, or the HTML viewer structure changed |
 | Files not moved | Verify `destination_folder` exists and the path is accessible from this machine |
+| No files archived | Check that `archive.source_folder` matches `output.destination_folder` and that files are older than the `archive.lookback` period |
+| Archive target not found | `archive.target_folder` is created automatically — verify the parent path exists and is writable |
 
 ---
 

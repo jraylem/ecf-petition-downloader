@@ -17,3 +17,10 @@ gmail:
 output:
   initial_folder: downloaded_pdfs
   destination_folder: /home/ubuntu/AI-Petition-Reviewer/ai-chatbot-be/uploads
+
+archive:
+  lookback:
+    value: 2       # 30 - minutes, 1 - hours, 1 - days
+    unit: days   # can be change to minutes | hours | days
+  source_folder: /home/ubuntu/AI-Petition-Reviewer/ai-chatbot-be/uploads
+  target_folder: /home/ubuntu/google-drive-archived-petitions
